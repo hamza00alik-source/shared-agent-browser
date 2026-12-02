@@ -1,13 +1,14 @@
 # Shared Agent Browser
 
-A free-first, read-only browser-control MCP server shared by separate AI-agent projects. It provides a stable browser interface while allowing the underlying engine to be Playwright/Chromium or an Obscura-compatible CDP endpoint.
+A free-first browser-control MCP server shared by separate AI-agent projects. It provides a stable browser interface while allowing the underlying engine to be Playwright/Chromium or an Obscura-compatible CDP endpoint.
 
 > MVP scaffold only. It is not a production security boundary or hosted multi-tenant service.
 
 ## Features
 - Read-only MCP tools for navigation, page snapshots, screenshots, back navigation and closing the session.
 - Playwright Core with local Chromium by default; optional Obscura CDP connection.
-- Optional hostname allowlist.
+- Required hostname allowlist; requests fail closed when it is empty.
+- JavaScript and service workers disabled in the isolated browser context.
 - No click, form-fill, send, publish, purchase, refund or other action tools.
 - HTTP request guard permits only GET and HEAD requests and rejects IP-literal and local host destinations.
 
@@ -20,6 +21,7 @@ A free-first, read-only browser-control MCP server shared by separate AI-agent p
 npm install
 npx playwright install chromium
 cp .env.example .env
+# Edit BROWSER_ALLOWED_DOMAINS to include only the exact sites required.
 npm test
 npm run build
 npm start
@@ -27,7 +29,7 @@ npm start
 Connect an MCP client to `node dist/index.js` using stdio.
 
 ## Obscura
-Set `BROWSER_CDP_URL` to a trusted local/private CDP endpoint. Never expose CDP directly to the public internet.
+Set `BROWSER_CDP_URL` to a trusted CDP endpoint. The server creates a fresh isolated browser context rather than reusing the endpoint's existing profile. Never expose CDP directly to the public internet. Obscura compatibility with isolated contexts must be smoke-tested before use.
 
 ## Isolation
 Run a separate server process, OS/container boundary, browser data directory and credentials for each project (AAE, OpenCompany, and the AI IT company). Do not share cookies or browser profiles across projects.
@@ -40,7 +42,7 @@ Run a separate server process, OS/container boundary, browser data directory and
 - `browser_close()`
 
 ## Security limitations
-This MVP is intentionally read-only. It does not provide click or form-fill tools because generic browser interactions could submit messages, publish content, make purchases or change accounts without a reliable owner-approval boundary.
+This MVP is intentionally interaction-limited, but it is not guaranteed to be truly read-only: some websites implement state changes through GET requests. Disabling JavaScript and blocking non-GET/HEAD requests reduces risk but does not eliminate it. Do not use this browser for authenticated or sensitive production workflows.
 
 The URL checks and request interception are defence-in-depth, not a complete SSRF defence. Hostnames can resolve to private addresses, DNS can change, and browser/network stacks can behave unexpectedly. Production deployment MUST use a restricted container/VM and network-level egress firewall rules that block loopback, private, link-local and cloud metadata destinations, including after DNS resolution and redirects. Never expose the browser debugging port publicly. Do not store secrets in source control.
 
