@@ -1,14 +1,15 @@
 # Shared Agent Browser
 
-A free-first browser-control MCP server shared by separate AI-agent projects. It provides a stable browser interface while allowing the underlying engine to be Playwright/Chromium or an Obscura-compatible CDP endpoint.
+A free-first, read-only browser-control MCP server shared by separate AI-agent projects. It provides a stable browser interface while allowing the underlying engine to be Playwright/Chromium or an Obscura-compatible CDP endpoint.
 
 > MVP scaffold only. It is not a production security boundary or hosted multi-tenant service.
 
 ## Features
-- MCP tools for navigation, page snapshots, CSS clicks, form filling, screenshots, back navigation and closing the session.
+- Read-only MCP tools for navigation, page snapshots, screenshots, back navigation and closing the session.
 - Playwright Core with local Chromium by default; optional Obscura CDP connection.
 - Optional hostname allowlist.
-- No tools for sending, publishing, purchasing, refunds or other external commitments.
+- No click, form-fill, send, publish, purchase, refund or other action tools.
+- HTTP request guard permits only GET and HEAD requests and rejects IP-literal and local host destinations.
 
 ## Requirements
 - Node.js 20+
@@ -19,6 +20,7 @@ A free-first browser-control MCP server shared by separate AI-agent projects. It
 npm install
 npx playwright install chromium
 cp .env.example .env
+npm test
 npm run build
 npm start
 ```
@@ -33,16 +35,16 @@ Run a separate server process, OS/container boundary, browser data directory and
 ## MCP tools
 - `browser_open(url)`
 - `browser_snapshot()`
-- `browser_click(selector)`
-- `browser_fill(selector, value)`
 - `browser_screenshot()`
 - `browser_back()`
 - `browser_close()`
 
 ## Security limitations
-The URL checks are defence-in-depth, not a complete SSRF defence. DNS rebinding, redirects, IPv4-mapped IPv6, subresources and compromised DNS require network-level egress controls. Run in a restricted container/VM with firewall rules that block private networks and cloud metadata. Never store secrets in source control.
+This MVP is intentionally read-only. It does not provide click or form-fill tools because generic browser interactions could submit messages, publish content, make purchases or change accounts without a reliable owner-approval boundary.
 
-Do not use automation to bypass CAPTCHAs, paywalls, login controls, rate limits or other website security controls. Require owner approval before sending messages, publishing, purchases, refunds, account changes or external commitments.
+The URL checks and request interception are defence-in-depth, not a complete SSRF defence. Hostnames can resolve to private addresses, DNS can change, and browser/network stacks can behave unexpectedly. Production deployment MUST use a restricted container/VM and network-level egress firewall rules that block loopback, private, link-local and cloud metadata destinations, including after DNS resolution and redirects. Never expose the browser debugging port publicly. Do not store secrets in source control.
+
+Do not use automation to bypass CAPTCHAs, paywalls, login controls, rate limits or other website security controls. If interactive workflows are later added, they must use a separate explicit approval service controlled by the owner; a tool parameter or agent assertion is not sufficient approval.
 
 ## CI
-GitHub Actions runs the TypeScript build on pushes and pull requests. Passing CI does not certify browser compatibility or production security.
+GitHub Actions runs policy regression tests and the TypeScript build on pushes and pull requests. Passing CI does not certify browser compatibility or production security.
