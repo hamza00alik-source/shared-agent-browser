@@ -27,17 +27,22 @@ export async function getPage(): Promise<Page> {
     const cdp = process.env.BROWSER_CDP_URL?.trim();
     if (cdp) {
       browser = await chromium.connectOverCDP(cdp);
-      context = browser.contexts()[0] ?? await browser.newContext();
     } else {
       browser = await chromium.launch({ headless: process.env.BROWSER_HEADLESS !== "false" });
-      context = await browser.newContext({ acceptDownloads: false });
     }
-    if (context) await installReadOnlyGuards(context);
   }
+
+  // Never reuse an existing CDP/default profile. Create a fresh isolated context
+  // with script execution and service workers disabled.
   if (!context) {
-    context = await browser.newContext({ acceptDownloads: false });
+    context = await browser.newContext({
+      acceptDownloads: false,
+      javaScriptEnabled: false,
+      serviceWorkers: "block"
+    });
     await installReadOnlyGuards(context);
   }
+
   if (!page || page.isClosed()) page = await context.newPage();
   return page;
 }
@@ -70,6 +75,7 @@ export async function goBack(): Promise<string> {
 }
 
 export async function closeBrowser(): Promise<string> {
+  if (context) await context.close().catch(() => undefined);
   if (browser) await browser.close().catch(() => undefined);
   browser = undefined; context = undefined; page = undefined;
   return "Browser session closed.";
