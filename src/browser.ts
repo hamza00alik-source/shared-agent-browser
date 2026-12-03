@@ -46,7 +46,13 @@ export async function getPage(): Promise<Page> {
     await installReadOnlyGuards(context);
   }
 
-  if (!page || page.isClosed()) page = await context.newPage();
+  if (!page || page.isClosed()) {
+    page = await context.newPage();
+    // Some CDP-compatible engines do not honor Playwright's context option.
+    // Enforce the policy at the page target and fail closed if unsupported.
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setScriptExecutionDisabled", { value: true });
+  }
   return page;
 }
 
