@@ -29,7 +29,14 @@ npm start
 Connect an MCP client to `node dist/index.js` using stdio.
 
 ## Obscura
-Set `BROWSER_CDP_URL` to a trusted CDP endpoint. The server creates a fresh isolated browser context rather than reusing the endpoint's existing profile. Never expose CDP directly to the public internet. Obscura compatibility with isolated contexts must be smoke-tested before use.
+Set `BROWSER_CDP_URL` to a trusted CDP endpoint. The server creates a fresh isolated browser context rather than reusing the endpoint's existing profile. For a token-protected Obscura CDP listener, set `OBSCURA_CDP_TOKEN`; the client sends it as an Authorization Bearer header. Never expose CDP directly to the public internet.
+
+The live integration test is opt-in and requires an authorized running endpoint:
+```bash
+BROWSER_CDP_URL=ws://127.0.0.1:9222 npm run test:obscura
+# For a token-protected endpoint, also set OBSCURA_CDP_TOKEN in the environment.
+```
+The test exercises the actual shared browser adapter's isolated context, static DOM snapshot and screenshot path. Without `BROWSER_CDP_URL`, it is skipped. CI's standard Chromium CDP test does not establish compatibility with Obscura itself; run this opt-in test against the Obscura version intended for deployment. Never commit endpoint tokens or other credentials.
 
 ## Isolation
 Run a separate server process, OS/container boundary, browser data directory and credentials for each project (AAE, OpenCompany, and the AI IT company). Do not share cookies or browser profiles across projects.
@@ -49,12 +56,10 @@ The URL checks and request interception are defence-in-depth, not a complete SSR
 Do not use automation to bypass CAPTCHAs, paywalls, login controls, rate limits or other website security controls. If interactive workflows are later added, they must use a separate explicit approval service controlled by the owner; a tool parameter or agent assertion is not sufficient approval.
 
 ## CI
-GitHub Actions runs policy regression tests and the TypeScript build on pushes and pull requests. Passing CI does not certify browser compatibility or production security.
-
+GitHub Actions runs policy regression tests, Chromium rendering/CDP smoke tests and the TypeScript build on pushes and pull requests. Passing CI does not certify Obscura compatibility or production security.
 
 ## DNS and WebSocket checks
 Before navigation and each routed HTTP request, the server resolves the hostname and rejects DNS answers in private, loopback, link-local, shared-address, reserved and special-use ranges. WebSocket connections are blocked. These are additional application checks only: the browser can resolve a hostname again after validation, so DNS rebinding and network-layer behavior still require the deployment firewall described below.
-
 
 ## Host network firewall deployment
 A host-level nftables template and application guide are in [deploy/](deploy/README.md). It is not active until an administrator creates the dedicated Docker bridge, applies the rules on the Linux host, and verifies blocked destinations from inside the browser container. Do not treat this project as production-ready until that deployment test passes.
