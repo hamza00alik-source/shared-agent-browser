@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "tsx --test tests/*.test.ts",
+    "test:browser": "tsx --test tests/browser-smoke.test.ts",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts"
   },
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
+    "playwright": "1.52.0",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0"
   }
