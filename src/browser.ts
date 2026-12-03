@@ -28,7 +28,12 @@ async function installReadOnlyGuards(ctx: BrowserContext): Promise<void> {
 export async function getPage(): Promise<Page> {
   if (!browser) {
     const cdp = process.env.BROWSER_CDP_URL?.trim();
-    if (cdp) browser = await chromium.connectOverCDP(cdp);
+    if (cdp) {
+      const token = process.env.OBSCURA_CDP_TOKEN?.trim();
+      browser = await chromium.connectOverCDP(cdp, token ? {
+        headers: { Authorization: `Bearer ${token}` }
+      } : undefined);
+    }
     else browser = await chromium.launch({ headless: process.env.BROWSER_HEADLESS !== "false" });
   }
 
