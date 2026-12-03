@@ -4,6 +4,7 @@ import { validateResolvedUrl } from "./policy.js";
 let browser: Browser | undefined;
 let context: BrowserContext | undefined;
 let page: Page | undefined;
+let pageSession: import("playwright-core").CDPSession | undefined;
 
 async function installReadOnlyGuards(ctx: BrowserContext): Promise<void> {
   await ctx.route("**/*", async route => {
@@ -37,33 +38,43 @@ export async function getPage(): Promise<Page> {
     else browser = await chromium.launch({ headless: process.env.BROWSER_HEADLESS !== "false" });
   }
 
-  if (!context) {
-    context = await browser.newContext({
-      acceptDownloads: false,
-      javaScriptEnabled: false,
-      serviceWorkers: "block"
-    });
-    await installReadOnlyGuards(context);
-  }
-
-  if (!page || page.isClosed()) {
-    page = await context.newPage();
-    // Some CDP-compatible engines do not honor Playwright's context option.
-    // Enforce the policy at the page target and fail closed if unsupported.
-    const session = await context.newCDPSession(page);
-    await session.send("Emulation.setScriptExecutionDisabled", { value: true });
-
-    // CDP-compatible engines may acknowledge the command without enforcing it.
-    // Probe actual page behavior and refuse to expose a browser if scripts run.
-    await page.setContent(`<!doctype html><title>script-policy-probe</title>
-      <script>document.title = "script-policy-violated";</script>`);
-    if (await page.title() !== "script-policy-probe") {
-      await page.close().catch(() => undefined);
-      page = undefined;
-      throw new Error("Browser engine failed the JavaScript-disabled policy probe; session refused");
+  try {
+    if (!context) {
+      const freshContext = await browser.newContext({
+        acceptDownloads: false,
+        javaScriptEnabled: false,
+        serviceWorkers: "block"
+      });
+      await installReadOnlyGuards(freshContext);
+      context = freshContext;
     }
+
+    if (!page || page.isClosed()) {
+      page = await context.newPage();
+      // Some CDP-compatible engines do not honor Playwright's context option.
+      // Enforce the policy at the page target and fail closed if unsupported.
+      pageSession = await context.newCDPSession(page);
+      await pageSession.send("Emulation.setScriptExecutionDisabled", { value: true });
+
+      // CDP-compatible engines may acknowledge the command without enforcing it.
+      // Probe actual page behavior and refuse to expose a browser if scripts run.
+      await page.setContent(`<!doctype html><title>script-policy-probe</title>
+        <script>document.title = "script-policy-violated";</script>`);
+      if (await page.title() !== "script-policy-probe") {
+        throw new Error("Browser engine failed the JavaScript-disabled policy probe; session refused");
+      }
+    }
+    return page;
+  } catch (error) {
+    if (pageSession) await pageSession.detach().catch(() => undefined);
+    if (context) await context.close().catch(() => undefined);
+    if (browser) await browser.close().catch(() => undefined);
+    browser = undefined;
+    context = undefined;
+    page = undefined;
+    pageSession = undefined;
+    throw error;
   }
-  return page;
 }
 
 export async function openPage(raw: string): Promise<string> {
@@ -94,8 +105,9 @@ export async function goBack(): Promise<string> {
 }
 
 export async function closeBrowser(): Promise<string> {
+  if (pageSession) await pageSession.detach().catch(() => undefined);
   if (context) await context.close().catch(() => undefined);
   if (browser) await browser.close().catch(() => undefined);
-  browser = undefined; context = undefined; page = undefined;
+  browser = undefined; context = undefined; page = undefined; pageSession = undefined;
   return "Browser session closed.";
 }
