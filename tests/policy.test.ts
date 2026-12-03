@@ -50,7 +50,7 @@ test("enforces hostname allowlist and subdomain boundaries", () => {
 
 test("rejects DNS answers in private and loopback ranges", async () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  for (const [address, family] of [["10.1.2.3", 4], ["127.0.0.1", 4], ["169.254.169.254", 4], ["::1", 6], ["fd00::1", 6], ["fe80::1", 6]] as const) {
+  for (const [address, family] of [["10.1.2.3", 4], ["127.0.0.1", 4], ["169.254.169.254", 4], ["::1", 6], ["fd00::1", 6], ["fe80::1", 6], ["2002::1", 6]] as const) {
     await assert.rejects(
       validateResolvedUrl("https://example.com", async () => [{ address, family }]),
       /blocked or non-public/
