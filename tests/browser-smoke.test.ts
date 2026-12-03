@@ -18,7 +18,7 @@ test("Chromium launches and renders content with production-safe context setting
         <script>document.title = "JavaScript unexpectedly ran";</script></body></html>`);
       assert.equal(await page.title(), "Browser smoke test");
       assert.equal(await page.locator("#content").innerText(), "Static content rendered");
-      assert.equal(await page.evaluate(() => typeof document !== "undefined"), "object");
+      assert.equal(await page.evaluate(() => typeof document !== "undefined"), true);
     } finally {
       await context.close();
     }
