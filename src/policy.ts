@@ -13,11 +13,19 @@ for (const [network, prefix] of [
 ] as const) blockedAddresses.addSubnet(network, prefix, "ipv4");
 
 for (const [network, prefix] of [
-  ["::", 128], ["::1", 128], ["::ffff:0:0", 96],
+  ["::", 128], ["::1", 128],
   ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64],
   ["2001::", 23], ["2001:db8::", 32], ["2002::", 16],
   ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]
 ] as const) blockedAddresses.addSubnet(network, prefix, "ipv6");
+
+// Do not put ::ffff:0:0/96 in Node's mixed-family BlockList: Node treats
+// ordinary IPv4 checks as IPv4-mapped IPv6 too. Detect mapped DNS answers
+// explicitly instead, preserving the normal public-IPv4 allow path.
+function isIpv4MappedIpv6(address: string): boolean {
+  const value = address.toLowerCase();
+  return /^(?:::ffff:|0:0:0:0:0:ffff:)(?:(?:\\d{1,3}\\.){3}\\d{1,3}|[0-9a-f]{1,4}:[0-9a-f]{1,4})$/.test(value);
+}
 
 export function validateUrl(raw: string): URL {
   const u = new URL(raw);
@@ -28,7 +36,7 @@ export function validateUrl(raw: string): URL {
     throw new Error("URLs containing embedded credentials are blocked");
   }
 
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const host = u.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
   if (!host || blockedHosts.has(host) || host.endsWith(".localhost") || host.endsWith(".local")) {
     throw new Error("Local destinations are blocked");
   }
@@ -38,7 +46,7 @@ export function validateUrl(raw: string): URL {
 
   const allow = (process.env.BROWSER_ALLOWED_DOMAINS || "")
     .split(",")
-    .map(x => x.trim().toLowerCase().replace(/\.$/, ""))
+    .map(x => x.trim().toLowerCase().replace(/\\.$/, ""))
     .filter(Boolean);
   if (allow.length === 0) {
     throw new Error("No approved domains configured; set BROWSER_ALLOWED_DOMAINS");
@@ -66,8 +74,9 @@ export async function validateResolvedUrl(
   if (addresses.length === 0) throw new Error("Hostname has no resolved addresses");
 
   for (const item of addresses) {
-    const family = item.family === 6 ? "ipv6" : "ipv4";
-    if (isIP(item.address) === 0 || blockedAddresses.check(item.address, family)) {
+    if (isIP(item.address) === 0 ||
+        (item.family === 6 && isIpv4MappedIpv6(item.address)) ||
+        blockedAddresses.check(item.address, item.family === 6 ? "ipv6" : "ipv4")) {
       throw new Error("Hostname resolves to a blocked or non-public IP address");
     }
   }
