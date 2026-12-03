@@ -50,3 +50,7 @@ Do not use automation to bypass CAPTCHAs, paywalls, login controls, rate limits 
 
 ## CI
 GitHub Actions runs policy regression tests and the TypeScript build on pushes and pull requests. Passing CI does not certify browser compatibility or production security.
+
+
+## DNS and WebSocket checks
+Before navigation and each routed HTTP request, the server resolves the hostname and rejects DNS answers in private, loopback, link-local, shared-address, reserved and special-use ranges. WebSocket connections are blocked. These are additional application checks only: the browser can resolve a hostname again after validation, so DNS rebinding and network-layer behavior still require the deployment firewall described below.
