@@ -40,7 +40,7 @@ jobs:
           docker run --detach --name obscura-ci \
             --publish 127.0.0.1:9222:9222 \
             --env OBSCURA_CDP_TOKEN="$token" \
-            h4ckf0r0day/obscura:v0.2.8
+            h4ckf0r0day/obscura:0.2.8
           trap 'docker rm --force obscura-ci >/dev/null 2>&1 || true' EXIT
           ready=false
           for attempt in $(seq 1 60); do
