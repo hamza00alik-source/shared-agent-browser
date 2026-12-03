@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "security/**"]
   pull_request:
     branches: [main]
 
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  build-and-test:
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -22,5 +22,19 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Install nftables validator
+        run: sudo apt-get update && sudo apt-get install --yes nftables
+      - name: Validate deployment script and firewall rules
+        run: |
+          sh -n deploy/apply-egress-firewall.sh
+          sudo nft --check --file deploy/nftables-browser-egress.nft
+      - name: Policy tests
+        run: npm test
+      - name: Chromium smoke tests
+        run: npm run test:browser
       - name: TypeScript build
         run: npm run build
