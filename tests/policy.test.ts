@@ -20,7 +20,7 @@ test("accepts approved HTTPS hostnames and normalizes trailing dots", () => {
 
 test("rejects non-HTTP protocols", () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  assert.throws(() => validateUrl("file:///etc/passwd"), /Only HTTP\(S\)/);
+  assert.throws(() => validateUrl("file:///etc/passwd"), /Only HTTP\\(S\\)/);
 });
 
 test("rejects embedded URL credentials", () => {
@@ -50,7 +50,7 @@ test("enforces hostname allowlist and subdomain boundaries", () => {
 
 test("rejects DNS answers in private and loopback ranges", async () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  for (const [address, family] of [["10.1.2.3", 4], ["127.0.0.1", 4], ["169.254.169.254", 4], ["::1", 6], ["::ffff:127.0.0.1", 6], ["::ffff:93.184.216.34", 6], ["fd00::1", 6], ["fe80::1", 6], ["2002::1", 6]] as const) {
+  for (const [address, family] of [["10.1.2.3", 4], ["127.0.0.1", 4], ["169.254.169.254", 4], ["::1", 6], ["::ffff:127.0.0.1", 6], ["fd00::1", 6], ["fe80::1", 6], ["2002::1", 6]] as const) {
     await assert.rejects(
       validateResolvedUrl("https://example.com", async () => [{ address, family }]),
       /blocked or non-public/
@@ -77,13 +77,16 @@ test("accepts a public DNS answer", async () => {
   assert.equal(url.hostname, "example.com");
 });
 
-
-test("rejects all IPv4-mapped IPv6 DNS answers", async () => {
+test("rejects IPv4-mapped IPv6 DNS answers without blocking ordinary public IPv4", async () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  for (const address of ["::ffff:127.0.0.1", "::ffff:93.184.216.34"]) {
+  for (const address of ["::ffff:127.0.0.1", "::ffff:93.184.216.34", "0:0:0:0:0:ffff:5db8:d822"]) {
     await assert.rejects(
       validateResolvedUrl("https://example.com", async () => [{ address, family: 6 }]),
       /blocked or non-public/
     );
   }
+  const url = await validateResolvedUrl("https://example.com", async () => [
+    { address: "93.184.216.34", family: 4 }
+  ]);
+  assert.equal(url.hostname, "example.com");
 });
