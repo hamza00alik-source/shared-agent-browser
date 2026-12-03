@@ -6,6 +6,16 @@ let context: BrowserContext | undefined;
 let page: Page | undefined;
 let pageSession: import("playwright-core").CDPSession | undefined;
 
+// MCP clients may issue concurrent tool calls. A single page is shared by this
+// process, so serialize all browser operations to prevent navigation/session races.
+let operationQueue: Promise<void> = Promise.resolve();
+
+function serialize<T>(operation: () => Promise<T>): Promise<T> {
+  const result = operationQueue.then(operation, operation);
+  operationQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
 async function installReadOnlyGuards(ctx: BrowserContext): Promise<void> {
   await ctx.route("**/*", async route => {
     const request = route.request();
@@ -26,7 +36,7 @@ async function installReadOnlyGuards(ctx: BrowserContext): Promise<void> {
   await ctx.routeWebSocket("**/*", socket => socket.close());
 }
 
-export async function getPage(): Promise<Page> {
+async function ensurePage(): Promise<Page> {
   if (!browser) {
     const cdp = process.env.BROWSER_CDP_URL?.trim();
     if (cdp) {
@@ -77,37 +87,54 @@ export async function getPage(): Promise<Page> {
   }
 }
 
-export async function openPage(raw: string): Promise<string> {
-  const url = await validateResolvedUrl(raw);
-  const p = await getPage();
-  await p.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 30000 });
-  return `Opened ${p.url()}\nTitle: ${await p.title()}`;
+export function getPage(): Promise<Page> {
+  return serialize(ensurePage);
 }
 
-export async function snapshot(): Promise<string> {
-  const p = await getPage();
-  const title = await p.title().catch(() => "");
-  const url = p.url();
-  const body = await p.locator("body").innerText({ timeout: 10000 }).catch(() => "");
-  return `URL: ${url}\nTITLE: ${title}\n\n${body.slice(0, 18000)}`;
+export function openPage(raw: string): Promise<string> {
+  return serialize(async () => {
+    const url = await validateResolvedUrl(raw);
+    const p = await ensurePage();
+    await p.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 30000 });
+    return `Opened ${p.url()}\\nTitle: ${await p.title()}`;
+  });
 }
 
-export async function screenshot(): Promise<{ data: string; mimeType: string }> {
-  const p = await getPage();
-  const bytes = await p.screenshot({ fullPage: false, type: "png" });
-  return { data: bytes.toString("base64"), mimeType: "image/png" };
+export function snapshot(): Promise<string> {
+  return serialize(async () => {
+    const p = await ensurePage();
+    const title = await p.title().catch(() => "");
+    const url = p.url();
+    const body = await p.locator("body").innerText({ timeout: 10000 }).catch(() => "");
+    return `URL: ${url}\\nTITLE: ${title}\\n\\n${body.slice(0, 18000)}`;
+  });
 }
 
-export async function goBack(): Promise<string> {
-  const p = await getPage();
-  await p.goBack({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null);
-  return `Current URL: ${p.url()}`;
+export function screenshot(): Promise<{ data: string; mimeType: string }> {
+  return serialize(async () => {
+    const p = await ensurePage();
+    const bytes = await p.screenshot({ fullPage: false, type: "png" });
+    return { data: bytes.toString("base64"), mimeType: "image/png" };
+  });
 }
 
-export async function closeBrowser(): Promise<string> {
-  if (pageSession) await pageSession.detach().catch(() => undefined);
-  if (context) await context.close().catch(() => undefined);
-  if (browser) await browser.close().catch(() => undefined);
-  browser = undefined; context = undefined; page = undefined; pageSession = undefined;
-  return "Browser session closed.";
+export function goBack(): Promise<string> {
+  return serialize(async () => {
+    const p = await ensurePage();
+    await p.goBack({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null);
+    return `Current URL: ${p.url()}`;
+  });
+}
+
+export function closeBrowser(): Promise<string> {
+  return serialize(async () => {
+    if (pageSession) await pageSession.detach().catch(() => undefined);
+    if (context) await context.close().catch(() => undefined);
+    if (browser) await browser.close().catch(() => undefined);
+    browser = undefined;
+    context = undefined;
+    page = undefined;
+    pageSession = undefined;
+    return "Browser session closed.";
+  });
 }
