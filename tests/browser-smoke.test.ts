@@ -72,3 +72,49 @@ test("Chromium CDP endpoint accepts a Playwright connectOverCDP session", async 
     await launched.close().catch(() => undefined);
   }
 });
+
+import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+test("separate browser-server processes do not share cookies or page state", () => {
+  const moduleUrl = pathToFileURL(resolve("src/browser.ts")).href;
+  const runChild = (mode: "write" | "read") => {
+    const script = `
+      import { getPage, closeBrowser } from ${JSON.stringify(moduleUrl)};
+      try {
+        const page = await getPage();
+        if (${JSON.stringify(mode)} === "write") {
+          await page.context().addCookies([{
+            name: "project_boundary",
+            value: "alpha-only",
+            domain: "example.com",
+            path: "/"
+          }]);
+          console.log("writer-cookie-created");
+        } else {
+          const cookies = await page.context().cookies();
+          if (cookies.some(cookie => cookie.name === "project_boundary")) {
+            throw new Error("Cookie crossed an independent process boundary");
+          }
+          console.log("reader-cookie-isolated");
+        }
+      } finally {
+        await closeBrowser();
+      }
+    `;
+    return spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+      encoding: "utf8",
+      timeout: 45000,
+      env: { ...process.env, BROWSER_ALLOWED_DOMAINS: "example.com", BROWSER_HEADLESS: "true" }
+    });
+  };
+
+  const writer = runChild("write");
+  assert.equal(writer.status, 0, writer.stderr || writer.stdout);
+  assert.match(writer.stdout, /writer-cookie-created/);
+
+  const reader = runChild("read");
+  assert.equal(reader.status, 0, reader.stderr || reader.stdout);
+  assert.match(reader.stdout, /reader-cookie-isolated/);
+});
