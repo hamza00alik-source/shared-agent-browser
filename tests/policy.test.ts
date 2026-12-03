@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { validateUrl } from "../src/policy.js";
+import { validateResolvedUrl, validateUrl } from "../src/policy.js";
 
 const oldAllow = process.env.BROWSER_ALLOWED_DOMAINS;
 afterEach(() => {
@@ -20,7 +20,7 @@ test("accepts approved HTTPS hostnames and normalizes trailing dots", () => {
 
 test("rejects non-HTTP protocols", () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  assert.throws(() => validateUrl("file:///etc/passwd"), /Only HTTP\(S\)/);
+  assert.throws(() => validateUrl("file:///etc/passwd"), /Only HTTP\\(S\\)/);
 });
 
 test("rejects embedded URL credentials", () => {
@@ -46,4 +46,33 @@ test("enforces hostname allowlist and subdomain boundaries", () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
   assert.equal(validateUrl("https://docs.example.com").hostname, "docs.example.com");
   assert.throws(() => validateUrl("https://notexample.com"), /not in allowlist/);
+});
+
+test("rejects DNS answers in private and loopback ranges", async () => {
+  process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
+  for (const [address, family] of [["10.1.2.3", 4], ["127.0.0.1", 4], ["169.254.169.254", 4], ["::1", 6], ["fd00::1", 6], ["fe80::1", 6]] as const) {
+    await assert.rejects(
+      validateResolvedUrl("https://example.com", async () => [{ address, family }]),
+      /blocked or non-public/
+    );
+  }
+});
+
+test("rejects a hostname if any DNS answer is non-public", async () => {
+  process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
+  await assert.rejects(
+    validateResolvedUrl("https://example.com", async () => [
+      { address: "93.184.216.34", family: 4 },
+      { address: "10.0.0.5", family: 4 }
+    ]),
+    /blocked or non-public/
+  );
+});
+
+test("accepts a public DNS answer", async () => {
+  process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
+  const url = await validateResolvedUrl("https://example.com", async () => [
+    { address: "93.184.216.34", family: 4 }
+  ]);
+  assert.equal(url.hostname, "example.com");
 });
