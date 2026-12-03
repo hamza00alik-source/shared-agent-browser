@@ -39,7 +39,7 @@ BROWSER_CDP_URL=ws://127.0.0.1:9222 npm run test:obscura
 The test exercises the actual shared browser adapter's isolated context, static DOM snapshot and screenshot path. Without `BROWSER_CDP_URL`, it is skipped. CI's standard Chromium CDP test does not establish compatibility with Obscura itself; run this opt-in test against the Obscura version intended for deployment. Never commit endpoint tokens or other credentials.
 
 ## Isolation
-Run a separate server process, OS/container boundary, browser data directory and credentials for each project (AAE, OpenCompany, and the AI IT company). Do not share cookies or browser profiles across projects.
+Run a separate server process, OS/container boundary, browser data directory and credentials for each project (AAE, OpenCompany, and the AI IT company). Do not share cookies or browser profiles across projects. CI also starts independent browser-server processes and verifies that cookies created in one process are not visible in another; this checks the application-level process boundary, not the host/container firewall.
 
 ## MCP tools
 - `browser_open(url)`
