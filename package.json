@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "test": "tsx --test tests/*.test.ts",
     "test:browser": "tsx --test tests/browser-smoke.test.ts",
+    "test:obscura": "tsx --test tests/obscura-compat.test.ts",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts"
   },
