@@ -46,10 +46,10 @@ table inet browser_egress {
 
     # Prevent containers from reaching any host-local address, including
     # a host's public interface address.
-    iifname "br-agent-browser" fib daddr type local counter drop
+    iifname "br-agent-brow" fib daddr type local counter drop
 
     # Block private, loopback, link-local, metadata, reserved and special-use ranges.
-    iifname "br-agent-browser" ip daddr @blocked_v4 counter drop
-    iifname "br-agent-browser" ip6 daddr @blocked_v6 counter drop
+    iifname "br-agent-brow" ip daddr @blocked_v4 counter drop
+    iifname "br-agent-brow" ip6 daddr @blocked_v6 counter drop
   }
 }
