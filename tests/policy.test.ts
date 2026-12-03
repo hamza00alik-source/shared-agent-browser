@@ -20,7 +20,7 @@ test("accepts approved HTTPS hostnames and normalizes trailing dots", () => {
 
 test("rejects non-HTTP protocols", () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  assert.throws(() => validateUrl("file:///etc/passwd"), /Only HTTP\\(S\\)/);
+  assert.throws(() => validateUrl("file:///etc/passwd"), /Only HTTP\(S\)/);
 });
 
 test("rejects embedded URL credentials", () => {
