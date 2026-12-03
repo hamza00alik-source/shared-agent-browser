@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:net";
 import { chromium } from "playwright";
 
 test("Chromium launches and renders content with production-safe context settings", async () => {
@@ -24,5 +25,43 @@ test("Chromium launches and renders content with production-safe context setting
     }
   } finally {
     await browser.close();
+  }
+});
+
+test("Chromium CDP endpoint accepts a Playwright connectOverCDP session", async () => {
+  const portServer = createServer();
+  await new Promise<void>(resolve => portServer.listen(0, "127.0.0.1", resolve));
+  const address = portServer.address();
+  assert.ok(address && typeof address !== "string");
+  const port = address.port;
+  await new Promise<void>((resolve, reject) => portServer.close(error => error ? reject(error) : resolve()));
+
+  const launched = await chromium.launch({
+    headless: true,
+    args: [`--remote-debugging-port=${port}`, "--remote-debugging-address=127.0.0.1"]
+  });
+  let cdpBrowser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
+  try {
+    let wsEndpoint = "";
+    for (let attempt = 0; attempt < 30 && !wsEndpoint; attempt++) {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/json/version`);
+        if (response.ok) {
+          const data = await response.json() as { webSocketDebuggerUrl?: string };
+          wsEndpoint = data.webSocketDebuggerUrl ?? "";
+        }
+      } catch { /* Chromium may still be starting its CDP listener. */ }
+      if (!wsEndpoint) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(wsEndpoint, "Chromium CDP websocket endpoint did not become available");
+    cdpBrowser = await chromium.connectOverCDP(wsEndpoint);
+    const context = await cdpBrowser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.setContent("<title>CDP smoke</title><p>CDP connected</p>");
+    assert.equal(await page.title(), "CDP smoke");
+    await context.close();
+  } finally {
+    if (cdpBrowser) await cdpBrowser.close().catch(() => undefined);
+    await launched.close().catch(() => undefined);
   }
 });
