@@ -6,14 +6,16 @@ let context: BrowserContext | undefined;
 let page: Page | undefined;
 let pageSession: import("playwright-core").CDPSession | undefined;
 
-// MCP clients may issue concurrent tool calls. A single page is shared by this
-// process, so serialize all browser operations to prevent navigation/session races.
 let operationQueue: Promise<void> = Promise.resolve();
 
 function serialize<T>(operation: () => Promise<T>): Promise<T> {
   const result = operationQueue.then(operation, operation);
   operationQueue = result.then(() => undefined, () => undefined);
   return result;
+}
+
+function javascriptEnabled(): boolean {
+  return process.env.BROWSER_JAVASCRIPT_ENABLED?.trim().toLowerCase() === "true";
 }
 
 async function installReadOnlyGuards(ctx: BrowserContext): Promise<void> {
@@ -31,8 +33,6 @@ async function installReadOnlyGuards(ctx: BrowserContext): Promise<void> {
       await route.abort("blockedbyclient");
     }
   });
-
-  // WebSockets are not covered by the HTTP route handler.
   await ctx.routeWebSocket("**/*", socket => socket.close());
 }
 
@@ -44,34 +44,36 @@ async function ensurePage(): Promise<Page> {
       browser = await chromium.connectOverCDP(cdp, token ? {
         headers: { Authorization: `Bearer ${token}` }
       } : undefined);
+    } else {
+      browser = await chromium.launch({ headless: process.env.BROWSER_HEADLESS !== "false" });
     }
-    else browser = await chromium.launch({ headless: process.env.BROWSER_HEADLESS !== "false" });
   }
 
   try {
     if (!context) {
-      const freshContext = await browser.newContext({
+      context = await browser.newContext({
         acceptDownloads: false,
-        javaScriptEnabled: false,
+        javaScriptEnabled: javascriptEnabled(),
         serviceWorkers: "block"
       });
-      await installReadOnlyGuards(freshContext);
-      context = freshContext;
+      await installReadOnlyGuards(context);
     }
 
     if (!page || page.isClosed()) {
       page = await context.newPage();
-      // Some CDP-compatible engines do not honor Playwright's context option.
-      // Enforce the policy at the page target and fail closed if unsupported.
       pageSession = await context.newCDPSession(page);
-      await pageSession.send("Emulation.setScriptExecutionDisabled", { value: true });
+      await pageSession.send("Emulation.setScriptExecutionDisabled", {
+        value: !javascriptEnabled()
+      });
 
-      // CDP-compatible engines may acknowledge the command without enforcing it.
-      // Probe actual page behavior and refuse to expose a browser if scripts run.
-      await page.setContent(`<!doctype html><title>script-policy-probe</title>
-        <script>document.title = "script-policy-violated";</script>`);
-      if (await page.title() !== "script-policy-probe") {
-        throw new Error("Browser engine failed the JavaScript-disabled policy probe; session refused");
+      // Keep the strict runtime check in hardened mode. JavaScript-enabled mode
+      // is opt-in for trusted, authorized sites and still retains network guards.
+      if (!javascriptEnabled()) {
+        await page.setContent(`<!doctype html><title>script-policy-probe</title>
+          <script>document.title = "script-policy-violated";</script>`);
+        if (await page.title() !== "script-policy-probe") {
+          throw new Error("Browser engine failed the JavaScript-disabled policy probe; session refused");
+        }
       }
     }
     return page;
