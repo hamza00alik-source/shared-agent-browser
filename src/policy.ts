@@ -19,12 +19,9 @@ for (const [network, prefix] of [
   ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]
 ] as const) blockedAddresses.addSubnet(network, prefix, "ipv6");
 
-// Do not put ::ffff:0:0/96 in Node's mixed-family BlockList: Node treats
-// ordinary IPv4 checks as IPv4-mapped IPv6 too. Detect mapped DNS answers
-// explicitly instead, preserving the normal public-IPv4 allow path.
 function isIpv4MappedIpv6(address: string): boolean {
   const value = address.toLowerCase();
-  return /^(?:::ffff:|0:0:0:0:0:ffff:)(?:(?:\\d{1,3}\\.){3}\\d{1,3}|[0-9a-f]{1,4}:[0-9a-f]{1,4})$/.test(value);
+  return /^(?:::ffff:|0:0:0:0:0:ffff:)(?:(?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]{1,4}:[0-9a-f]{1,4})$/.test(value);
 }
 
 export function validateUrl(raw: string): URL {
@@ -36,7 +33,7 @@ export function validateUrl(raw: string): URL {
     throw new Error("URLs containing embedded credentials are blocked");
   }
 
-  const host = u.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host || blockedHosts.has(host) || host.endsWith(".localhost") || host.endsWith(".local")) {
     throw new Error("Local destinations are blocked");
   }
@@ -46,7 +43,7 @@ export function validateUrl(raw: string): URL {
 
   const allow = (process.env.BROWSER_ALLOWED_DOMAINS || "")
     .split(",")
-    .map(x => x.trim().toLowerCase().replace(/\\.$/, ""))
+    .map(x => x.trim().toLowerCase().replace(/\.$/, ""))
     .filter(Boolean);
   if (allow.length === 0) {
     throw new Error("No approved domains configured; set BROWSER_ALLOWED_DOMAINS");
