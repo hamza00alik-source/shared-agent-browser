@@ -6,7 +6,7 @@ This is a host-level deployment template, not an automatically active firewall. 
 
 ```sh
 docker network create --driver bridge \
-  --opt com.docker.network.bridge.name=br-agent-browser \
+  --opt com.docker.network.bridge.name=br-agent-brow \
   browser-egress
 ```
 
@@ -20,7 +20,7 @@ Requires Linux, Docker bridge networking, nftables and iproute2. Run as root:
 sudo ./deploy/apply-egress-firewall.sh
 ```
 
-The rules are scoped to traffic entering the host from `br-agent-browser`. They drop traffic to host-local addresses and non-public IPv4/IPv6 ranges, including loopback, RFC1918, shared address space, link-local and cloud metadata ranges. Public HTTPS traffic remains possible; the application's hostname allowlist remains the next restriction layer.
+The rules are scoped to traffic entering the host from `br-agent-brow`. They drop traffic to host-local addresses and non-public IPv4/IPv6 ranges, including loopback, RFC1918, shared address space, link-local and cloud metadata ranges. Public HTTPS traffic remains possible; the application's hostname allowlist remains the next restriction layer.
 
 For a differently named bridge:
 
