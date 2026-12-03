@@ -76,3 +76,18 @@ test("accepts a public DNS answer", async () => {
   ]);
   assert.equal(url.hostname, "example.com");
 });
+
+
+test("handles IPv4-mapped IPv6 DNS answers without blocking public IPv4", async () => {
+  process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
+  await assert.rejects(
+    validateResolvedUrl("https://example.com", async () => [
+      { address: "::ffff:127.0.0.1", family: 6 }
+    ]),
+    /blocked or non-public/
+  );
+  const url = await validateResolvedUrl("https://example.com", async () => [
+    { address: "::ffff:93.184.216.34", family: 6 }
+  ]);
+  assert.equal(url.hostname, "example.com");
+});
