@@ -29,6 +29,21 @@ test("Chromium launches and renders content with production-safe context setting
   }
 });
 
+test("opt-in JavaScript mode executes scripts in an isolated browser context", async () => {
+  const previous = process.env.BROWSER_JAVASCRIPT_ENABLED;
+  process.env.BROWSER_JAVASCRIPT_ENABLED = "true";
+  try {
+    const page = await getPage();
+    await page.setContent(`<!doctype html><title>before</title>
+      <script>document.title = "authorized-js-enabled";</script>`);
+    assert.equal(await page.title(), "authorized-js-enabled");
+  } finally {
+    await closeBrowser();
+    if (previous === undefined) delete process.env.BROWSER_JAVASCRIPT_ENABLED;
+    else process.env.BROWSER_JAVASCRIPT_ENABLED = previous;
+  }
+});
+
 test("shared adapter serializes concurrent requests onto one protected page", async () => {
   const pages = await Promise.all(Array.from({ length: 8 }, () => getPage()));
   assert.ok(pages.every(candidate => candidate === pages[0]), "all callers must receive the same serialized page");
