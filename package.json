@@ -5,17 +5,21 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "tsx --test tests/browser-smoke.test.ts",
+    "test:obscura": "tsx --test tests/obscura-compat.test.ts",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
-    "playwright-core": "^1.52.0",
-    "zod": "^3.25.0",
+    "playwright-core": "1.55.1",
+    "zod": "^4.6.7",
     "dotenv": "^16.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
+    "playwright": "1.55.1",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0"
   }

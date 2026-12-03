@@ -1,29 +1,75 @@
-import { isIP } from "node:net";
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
 
 const blockedHosts = new Set(["localhost", "localhost.localdomain"]);
+const blockedAddresses = new BlockList();
 
-function isPrivateIPv4(host: string): boolean {
-  const p = host.split(".").map(Number);
-  if (p.length !== 4 || p.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return false;
-  return p[0] === 10 || p[0] === 127 || p[0] === 0 ||
-    (p[0] === 169 && p[1] === 254) ||
-    (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
-    (p[0] === 192 && p[1] === 168) ||
-    (p[0] === 100 && p[1] >= 64 && p[1] <= 127);
-}
+for (const [network, prefix] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10],
+  ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
+  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24],
+  ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
+  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4]
+] as const) blockedAddresses.addSubnet(network, prefix, "ipv4");
+
+for (const [network, prefix] of [
+  ["::", 128], ["::1", 128], ["::ffff:0:0", 96],
+  ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64],
+  ["2001::", 23], ["2001:db8::", 32], ["2002::", 16],
+  ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]
+] as const) blockedAddresses.addSubnet(network, prefix, "ipv6");
 
 export function validateUrl(raw: string): URL {
   const u = new URL(raw);
-  if (!["http:", "https:"].includes(u.protocol)) throw new Error("Only HTTP(S) URLs are allowed");
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (blockedHosts.has(host) || host.endsWith(".localhost") || host.endsWith(".local"))
-    throw new Error("Local destinations are blocked");
-  if (isIP(host) === 4 && isPrivateIPv4(host)) throw new Error("Private IPv4 destinations are blocked");
-  if (isIP(host) === 6 && (host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")))
-    throw new Error("Private IPv6 destinations are blocked");
+  if (u.protocol !== "http:" && u.protocol !== "https:") {
+    throw new Error("Only HTTP(S) URLs are allowed");
+  }
+  if (u.username || u.password) {
+    throw new Error("URLs containing embedded credentials are blocked");
+  }
 
-  const allow = (process.env.BROWSER_ALLOWED_DOMAINS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
-  if (allow.length && !allow.some(d => host === d || host.endsWith("." + d)))
-    throw new Error(`Domain not in allowlist: ${host}`);
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || blockedHosts.has(host) || host.endsWith(".localhost") || host.endsWith(".local")) {
+    throw new Error("Local destinations are blocked");
+  }
+  if (isIP(host) !== 0) {
+    throw new Error("Direct IP-address destinations are blocked; use an approved hostname");
+  }
+
+  const allow = (process.env.BROWSER_ALLOWED_DOMAINS || "")
+    .split(",")
+    .map(x => x.trim().toLowerCase().replace(/\.$/, ""))
+    .filter(Boolean);
+  if (allow.length === 0) {
+    throw new Error("No approved domains configured; set BROWSER_ALLOWED_DOMAINS");
+  }
+  if (!allow.some(d => host === d || host.endsWith("." + d))) {
+    throw new Error("Domain not in allowlist: " + host);
+  }
   return u;
+}
+
+type ResolvedAddress = { address: string; family: number };
+type Resolver = (hostname: string) => Promise<ResolvedAddress[]>;
+
+export async function validateResolvedUrl(
+  raw: string,
+  resolver: Resolver = hostname => lookup(hostname, { all: true, verbatim: true })
+): Promise<URL> {
+  const url = validateUrl(raw);
+  let addresses: ResolvedAddress[];
+  try {
+    addresses = await resolver(url.hostname);
+  } catch {
+    throw new Error("Hostname DNS resolution failed");
+  }
+  if (addresses.length === 0) throw new Error("Hostname has no resolved addresses");
+
+  for (const item of addresses) {
+    const family = item.family === 6 ? "ipv6" : "ipv4";
+    if (isIP(item.address) === 0 || blockedAddresses.check(item.address, family)) {
+      throw new Error("Hostname resolves to a blocked or non-public IP address");
+    }
+  }
+  return url;
 }

@@ -1,0 +1,57 @@
+name: Obscura compatibility (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      obscura_version:
+        description: Obscura container tag to test
+        required: true
+        default: "0.2.8"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  obscura-compatibility:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start Obscura and run the strict compatibility probe
+        shell: bash
+        env:
+          OBSCURA_VERSION: ${{ inputs.obscura_version }}
+        run: |
+          set -euo pipefail
+          token="$(openssl rand -hex 32)"
+          docker run --detach --name obscura-compat \
+            --publish 127.0.0.1:9222:9222 \
+            --env OBSCURA_CDP_TOKEN="$token" \
+            "h4ckf0r0day/obscura:$OBSCURA_VERSION"
+          trap 'docker rm --force obscura-compat >/dev/null 2>&1 || true' EXIT
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail \
+              --header "Authorization: Bearer $token" \
+              http://127.0.0.1:9222/json/version >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            docker logs obscura-compat
+            echo "Obscura CDP endpoint failed to become ready" >&2
+            exit 1
+          fi
+          BROWSER_CDP_URL=ws://127.0.0.1:9222 \
+            OBSCURA_CDP_TOKEN="$token" npm run test:obscura
