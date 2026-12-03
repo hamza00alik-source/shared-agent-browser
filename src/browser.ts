@@ -52,6 +52,16 @@ export async function getPage(): Promise<Page> {
     // Enforce the policy at the page target and fail closed if unsupported.
     const session = await context.newCDPSession(page);
     await session.send("Emulation.setScriptExecutionDisabled", { value: true });
+
+    // CDP-compatible engines may acknowledge the command without enforcing it.
+    // Probe actual page behavior and refuse to expose a browser if scripts run.
+    await page.setContent(`<!doctype html><title>script-policy-probe</title>
+      <script>document.title = "script-policy-violated";</script>`);
+    if (await page.title() !== "script-policy-probe") {
+      await page.close().catch(() => undefined);
+      page = undefined;
+      throw new Error("Browser engine failed the JavaScript-disabled policy probe; session refused");
+    }
   }
   return page;
 }
