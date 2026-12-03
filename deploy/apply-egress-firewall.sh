@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-BRIDGE_IF="${BROWSER_BRIDGE_IF:-br-agent-browser}"
+BRIDGE_IF="${BROWSER_BRIDGE_IF:-br-agent-brow}"
 
 case "$BRIDGE_IF" in
   ""|*[!A-Za-z0-9_.-]*)
@@ -30,6 +30,6 @@ trap 'rm -f "$TMP_FILE"' EXIT HUP INT TERM
 if nft list table inet browser_egress >/dev/null 2>&1; then
   printf '%s\n' 'delete table inet browser_egress' > "$TMP_FILE"
 fi
-sed "s/br-agent-browser/$BRIDGE_IF/g" "$SCRIPT_DIR/nftables-browser-egress.nft" >> "$TMP_FILE"
+sed "s/br-agent-brow/$BRIDGE_IF/g" "$SCRIPT_DIR/nftables-browser-egress.nft" >> "$TMP_FILE"
 nft -f "$TMP_FILE"
 nft list table inet browser_egress
