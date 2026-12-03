@@ -56,7 +56,7 @@ The URL checks and request interception are defence-in-depth, not a complete SSR
 Do not use automation to bypass CAPTCHAs, paywalls, login controls, rate limits or other website security controls. If interactive workflows are later added, they must use a separate explicit approval service controlled by the owner; a tool parameter or agent assertion is not sufficient approval.
 
 ## CI
-GitHub Actions runs policy regression tests, Chromium rendering/CDP smoke tests and the TypeScript build on pushes and pull requests. Passing CI does not certify Obscura compatibility or production security.
+GitHub Actions runs a high-severity npm dependency audit, policy regression tests, Chromium rendering/CDP smoke tests and the TypeScript build on pushes and pull requests. The current dependency audit passes with Playwright 1.55.1 and Zod 4.6.7. Obscura v0.2.8 still fails the JavaScript-disabled runtime probe, so the full workflow remains red and Obscura must not be used with this restricted browser until that is fixed. Passing the other checks does not certify production security.
 
 ## DNS and WebSocket checks
 Before navigation and each routed HTTP request, the server resolves the hostname and rejects DNS answers in private, loopback, link-local, shared-address, reserved and special-use ranges. WebSocket connections are blocked. These are additional application checks only: the browser can resolve a hostname again after validation, so DNS rebinding and network-layer behavior still require the deployment firewall described below.
