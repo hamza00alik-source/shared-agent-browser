@@ -54,3 +54,7 @@ GitHub Actions runs policy regression tests and the TypeScript build on pushes a
 
 ## DNS and WebSocket checks
 Before navigation and each routed HTTP request, the server resolves the hostname and rejects DNS answers in private, loopback, link-local, shared-address, reserved and special-use ranges. WebSocket connections are blocked. These are additional application checks only: the browser can resolve a hostname again after validation, so DNS rebinding and network-layer behavior still require the deployment firewall described below.
+
+
+## Host network firewall deployment
+A host-level nftables template and application guide are in [deploy/](deploy/README.md). It is not active until an administrator creates the dedicated Docker bridge, applies the rules on the Linux host, and verifies blocked destinations from inside the browser container. Do not treat this project as production-ready until that deployment test passes.
