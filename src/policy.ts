@@ -28,7 +28,7 @@ export function validateUrl(raw: string): URL {
     throw new Error("URLs containing embedded credentials are blocked");
   }
 
-  const host = u.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host || blockedHosts.has(host) || host.endsWith(".localhost") || host.endsWith(".local")) {
     throw new Error("Local destinations are blocked");
   }
@@ -38,13 +38,13 @@ export function validateUrl(raw: string): URL {
 
   const allow = (process.env.BROWSER_ALLOWED_DOMAINS || "")
     .split(",")
-    .map(x => x.trim().toLowerCase().replace(/\\.$/, ""))
+    .map(x => x.trim().toLowerCase().replace(/\.$/, ""))
     .filter(Boolean);
   if (allow.length === 0) {
     throw new Error("No approved domains configured; set BROWSER_ALLOWED_DOMAINS");
   }
   if (!allow.some(d => host === d || host.endsWith("." + d))) {
-    throw new Error(`Domain not in allowlist: ${host}`);
+    throw new Error("Domain not in allowlist: " + host);
   }
   return u;
 }
