@@ -31,7 +31,7 @@ Connect an MCP client to `node dist/index.js` using stdio.
 ## Obscura
 Set `BROWSER_CDP_URL` to a trusted CDP endpoint. The server creates a fresh isolated browser context rather than reusing the endpoint's existing profile. For a token-protected Obscura CDP listener, set `OBSCURA_CDP_TOKEN`; the client sends it as an Authorization Bearer header. Never expose CDP directly to the public internet.
 
-The live integration test is opt-in and requires an authorized running endpoint:
+The live integration test is opt-in and requires an authorized running endpoint. **Current compatibility status: Obscura v0.2.8 fails the adapter's JavaScript-disabled runtime probe. Do not configure `BROWSER_CDP_URL` to Obscura for this restricted browser until the probe passes.** The adapter deliberately closes the session when the probe detects script execution; this is a security gate, not a test to bypass:
 ```bash
 BROWSER_CDP_URL=ws://127.0.0.1:9222 npm run test:obscura
 # For a token-protected endpoint, also set OBSCURA_CDP_TOKEN in the environment.
