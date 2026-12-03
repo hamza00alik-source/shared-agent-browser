@@ -49,7 +49,7 @@ export async function openPage(raw: string): Promise<string> {
   const url = await validateResolvedUrl(raw);
   const p = await getPage();
   await p.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 30000 });
-  return `Opened ${p.url()}\\nTitle: ${await p.title()}`;
+  return `Opened ${p.url()}\nTitle: ${await p.title()}`;
 }
 
 export async function snapshot(): Promise<string> {
@@ -57,7 +57,7 @@ export async function snapshot(): Promise<string> {
   const title = await p.title().catch(() => "");
   const url = p.url();
   const body = await p.locator("body").innerText({ timeout: 10000 }).catch(() => "");
-  return `URL: ${url}\\nTITLE: ${title}\\n\\n${body.slice(0, 18000)}`;
+  return `URL: ${url}\nTITLE: ${title}\n\n${body.slice(0, 18000)}`;
 }
 
 export async function screenshot(): Promise<{ data: string; mimeType: string }> {
