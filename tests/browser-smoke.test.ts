@@ -1,4 +1,4 @@
-import { after, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -25,9 +25,4 @@ test("Chromium launches and renders content with production-safe context setting
   } finally {
     await browser.close();
   }
-});
-
-test("Chromium smoke test is isolated from external websites", () => {
-  // The smoke test intentionally uses setContent and makes no network requests.
-  assert.ok(true);
 });
