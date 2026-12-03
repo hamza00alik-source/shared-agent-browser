@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { chromium } from "playwright";
+import { getPage, closeBrowser } from "../src/browser.js";
 
 test("Chromium launches and renders content with production-safe context settings", async () => {
   const browser = await chromium.launch({ headless: true });
@@ -26,6 +27,12 @@ test("Chromium launches and renders content with production-safe context setting
   } finally {
     await browser.close();
   }
+});
+
+test("shared adapter serializes concurrent requests onto one protected page", async () => {
+  const pages = await Promise.all(Array.from({ length: 8 }, () => getPage()));
+  assert.ok(pages.every(candidate => candidate === pages[0]), "all callers must receive the same serialized page");
+  await closeBrowser();
 });
 
 test("Chromium CDP endpoint accepts a Playwright connectOverCDP session", async () => {
