@@ -26,8 +26,12 @@ jobs:
         run: npm audit --audit-level=high
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Deployment script syntax
-        run: sh -n deploy/apply-egress-firewall.sh
+      - name: Install nftables validator
+        run: sudo apt-get update && sudo apt-get install --yes nftables
+      - name: Validate deployment script and firewall rules
+        run: |
+          sh -n deploy/apply-egress-firewall.sh
+          sudo nft --check --file deploy/nftables-browser-egress.nft
       - name: Policy tests
         run: npm test
       - name: Chromium smoke tests
