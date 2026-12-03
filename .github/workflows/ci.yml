@@ -22,6 +22,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Deployment script syntax
+        run: sh -n deploy/apply-egress-firewall.sh
       - name: Policy tests
         run: npm test
       - name: TypeScript build
