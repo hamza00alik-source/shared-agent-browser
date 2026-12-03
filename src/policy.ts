@@ -15,8 +15,8 @@ for (const [network, prefix] of [
 for (const [network, prefix] of [
   ["::", 128], ["::1", 128],
   ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64],
-  ["2001::", 23], ["2001:db8::", 32], ["fc00::", 7],
-  ["fe80::", 10], ["ff00::", 8]
+  ["2001::", 23], ["2001:db8::", 32], ["2002::", 16],
+  ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]
 ] as const) blockedAddresses.addSubnet(network, prefix, "ipv6");
 
 export function validateUrl(raw: string): URL {
@@ -28,7 +28,7 @@ export function validateUrl(raw: string): URL {
     throw new Error("URLs containing embedded credentials are blocked");
   }
 
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const host = u.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
   if (!host || blockedHosts.has(host) || host.endsWith(".localhost") || host.endsWith(".local")) {
     throw new Error("Local destinations are blocked");
   }
@@ -38,7 +38,7 @@ export function validateUrl(raw: string): URL {
 
   const allow = (process.env.BROWSER_ALLOWED_DOMAINS || "")
     .split(",")
-    .map(x => x.trim().toLowerCase().replace(/\.$/, ""))
+    .map(x => x.trim().toLowerCase().replace(/\\.$/, ""))
     .filter(Boolean);
   if (allow.length === 0) {
     throw new Error("No approved domains configured; set BROWSER_ALLOWED_DOMAINS");
