@@ -50,7 +50,7 @@ test("enforces hostname allowlist and subdomain boundaries", () => {
 
 test("rejects DNS answers in private and loopback ranges", async () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  for (const [address, family] of [["10.1.2.3", 4], ["127.0.0.1", 4], ["169.254.169.254", 4], ["::1", 6], ["fd00::1", 6], ["fe80::1", 6], ["2002::1", 6]] as const) {
+  for (const [address, family] of [["10.1.2.3", 4], ["127.0.0.1", 4], ["169.254.169.254", 4], ["::1", 6], ["::ffff:127.0.0.1", 6], ["::ffff:93.184.216.34", 6], ["fd00::1", 6], ["fe80::1", 6], ["2002::1", 6]] as const) {
     await assert.rejects(
       validateResolvedUrl("https://example.com", async () => [{ address, family }]),
       /blocked or non-public/
@@ -78,16 +78,12 @@ test("accepts a public DNS answer", async () => {
 });
 
 
-test("handles IPv4-mapped IPv6 DNS answers without blocking public IPv4", async () => {
+test("rejects all IPv4-mapped IPv6 DNS answers", async () => {
   process.env.BROWSER_ALLOWED_DOMAINS = "example.com";
-  await assert.rejects(
-    validateResolvedUrl("https://example.com", async () => [
-      { address: "::ffff:127.0.0.1", family: 6 }
-    ]),
-    /blocked or non-public/
-  );
-  const url = await validateResolvedUrl("https://example.com", async () => [
-    { address: "::ffff:93.184.216.34", family: 6 }
-  ]);
-  assert.equal(url.hostname, "example.com");
+  for (const address of ["::ffff:127.0.0.1", "::ffff:93.184.216.34"]) {
+    await assert.rejects(
+      validateResolvedUrl("https://example.com", async () => [{ address, family: 6 }]),
+      /blocked or non-public/
+    );
+  }
 });
